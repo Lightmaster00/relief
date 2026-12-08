@@ -104,10 +104,6 @@ extension AudioObjectID {
         (try? read(kAudioDevicePropertyNominalSampleRate, default: Float64(0))) ?? 0
     }
 
-    var bufferFrameSize: UInt32 {
-        (try? read(kAudioDevicePropertyBufferFrameSize, default: UInt32(0))) ?? 0
-    }
-
     var outputChannelCount: Int {
         var a = address(kAudioDevicePropertyStreamConfiguration, scope: kAudioObjectPropertyScopeOutput)
         var size: UInt32 = 0

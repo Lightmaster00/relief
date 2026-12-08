@@ -58,22 +58,6 @@ struct KeyCombo: Equatable {
         return s + KeyNames.name(for: keyCode)
     }
 
-    /// Character usable as a menu key equivalent (nil for special keys).
-    var menuKey: String? {
-        let n = KeyNames.name(for: keyCode)
-        guard n.count == 1 else { return nil }
-        return n.lowercased()
-    }
-
-    var menuModifiers: NSEvent.ModifierFlags {
-        var f: NSEvent.ModifierFlags = []
-        if modifiers & controlKey != 0 { f.insert(.control) }
-        if modifiers & optionKey != 0 { f.insert(.option) }
-        if modifiers & shiftKey != 0 { f.insert(.shift) }
-        if modifiers & cmdKey != 0 { f.insert(.command) }
-        return f
-    }
-
     var stored: String { "\(keyCode):\(modifiers)" }
 
     init(keyCode: Int, modifiers: Int) {
