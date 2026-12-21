@@ -61,6 +61,12 @@ enum S {
     static var customPreset: String { tr("Custom", "Personnalisé", "Personalizado", "Eigene", "カスタム") }
     static var savePreset: String { tr("Save as Preset…", "Enregistrer comme préréglage…", "Guardar como preajuste…", "Als Preset sichern …", "プリセットとして保存…") }
     static func deletePreset(_ name: String) -> String { tr("Delete “\(name)”", "Supprimer « \(name) »", "Eliminar «\(name)»", "„\(name)“ löschen", "「\(name)」を削除") }
+    static var exportPresets: String { tr("Export My Presets…", "Exporter mes préréglages…", "Exportar mis preajustes…", "Meine Presets exportieren …", "プリセットを書き出す…") }
+    static var importPresets: String { tr("Import Presets…", "Importer des préréglages…", "Importar preajustes…", "Presets importieren …", "プリセットを読み込む…") }
+    static var presetFileError: String { tr("These presets could not be read or saved.", "Ces préréglages n'ont pas pu être lus ou enregistrés.", "No se pudieron leer ni guardar estos preajustes.", "Diese Presets konnten nicht gelesen oder gesichert werden.", "プリセットを読み込めないか保存できませんでした。") }
+    static var appPreset: String { tr("Equalizer for this app", "Égaliseur pour cette app", "Ecualizador para esta app", "Equalizer für diese App", "このアプリのイコライザ") }
+    static var appPresetNone: String { tr("Same as the others", "Comme les autres", "Igual que las demás", "Wie die anderen", "他と同じ") }
+    static var appPresetHint: String { tr("Applied while this app plays, then your preset comes back.", "Appliqué pendant que cette app joue, puis votre préréglage revient.", "Se aplica mientras esta app suena; luego vuelve tu preajuste.", "Gilt, während diese App spielt; danach kehrt dein Preset zurück.", "このアプリの再生中に適用され、終わると元に戻ります。") }
     static var presetNamePlaceholder: String { tr("Preset name", "Nom du préréglage", "Nombre del preajuste", "Name des Presets", "プリセット名") }
     static var save: String { tr("Save", "Enregistrer", "Guardar", "Sichern", "保存") }
     static var cancel: String { tr("Cancel", "Annuler", "Cancelar", "Abbrechen", "キャンセル") }

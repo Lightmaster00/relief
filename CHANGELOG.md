@@ -1,5 +1,13 @@
 # Changelog
 
+
+## Unreleased
+
+- New: **an equalizer preset for each app**. In the app's row, choose its preset: it is applied
+  while the app plays (the one in front first, when several do), then yours comes back. A preset
+  chosen by hand meanwhile is kept.
+- New: **export and import presets** (equalizer menu). Your presets go in a `.reliefpresets` file to
+  keep or share; imported ones are checked and added next to yours.
 ## 1.3.1
 
 - Menu bar icon redrawn to match the other Lightmaster apps (Declic, Overdrive): one clean wave, same stroke weight and size.
