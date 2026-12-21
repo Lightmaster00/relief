@@ -3,6 +3,7 @@ import Combine
 import CoreAudio
 import Foundation
 import ServiceManagement
+import UniformTypeIdentifiers
 
 enum PrefKey {
     static let settings = "sound.settings"
@@ -16,6 +17,7 @@ enum PrefKey {
     static let autoOutputMode = "sound.autoOutputMode"
     static let outputModes = "sound.outputModes"
     static let headphoneProfiles = "sound.headphoneProfiles"
+    static let appPresets = "eq.appPresets"
 }
 
 /// The app's state: settings, presets, per-app volumes and the audio engine.
@@ -46,6 +48,9 @@ final class ReliefModel: ObservableObject {
     @Published private(set) var customPresets: [EQPreset]
     /// Volume of each app (bundle identifier → 0…1.5). Absent: 100 %, no own tap.
     @Published private(set) var appVolumes: [String: Float]
+    /// Equalizer preset of each app (bundle identifier → preset id), applied while it plays.
+    @Published private(set) var appPresets: [String: String]
+    private var presetSwitcher = AppPresetSwitcher()
 
     @Published var autoCheckUpdates: Bool {
         didSet { UserDefaults.standard.set(autoCheckUpdates, forKey: PrefKey.autoCheckUpdates) }
@@ -99,6 +104,7 @@ final class ReliefModel: ObservableObject {
             }
         }
         appVolumes = volumes
+        appPresets = defaults.dictionary(forKey: PrefKey.appPresets) as? [String: String] ?? [:]
         autoCheckUpdates = defaults.object(forKey: PrefKey.autoCheckUpdates) as? Bool ?? true
         autoStandby = defaults.object(forKey: PrefKey.autoStandby) as? Bool ?? true
         autoOutputMode = defaults.object(forKey: PrefKey.autoOutputMode) as? Bool ?? true
@@ -112,7 +118,14 @@ final class ReliefModel: ObservableObject {
         }
         for (key, gain) in appVolumes { engine.setAppGain(key, gain) }
         pushParameters()
-        monitor.onChange = { [weak self] in self?.engine.reconcileApps() }
+        presetSwitcher.rules = appPresets
+        monitor.onChange = { [weak self] in
+            self?.engine.reconcileApps()
+            self?.updateAppPreset()
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateAppPreset() }
+        }
 
         // Forward the engine's changes so views observing the model refresh.
         engine.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
@@ -312,6 +325,84 @@ final class ReliefModel: ObservableObject {
         customPresets.removeAll { $0.id == preset.id }
         storePresets()
         if settings.presetID == preset.id { settings.presetID = nil }
+    }
+
+    // MARK: Presets of apps
+
+    func preset(for app: AudioApp) -> EQPreset? {
+        guard let id = appPresets[app.id] else { return nil }
+        return allPresets.first { $0.id == id }
+    }
+
+    /// Gives `app` its own preset (nil: none), applied while it plays.
+    func setPreset(_ preset: EQPreset?, for app: AudioApp) {
+        appPresets[app.id] = preset?.id
+        UserDefaults.standard.set(appPresets, forKey: PrefKey.appPresets)
+        presetSwitcher.rules = appPresets
+        updateAppPreset()
+    }
+
+    private var currentEQ: SavedEQ {
+        SavedEQ(presetID: settings.presetID, gains: settings.equalizerGains, enabled: settings.equalizerEnabled)
+    }
+
+    /// The preset of the app playing (the one in front first) while it plays, then the one chosen by hand again.
+    private func updateAppPreset() {
+        let playing = monitor.apps.filter(\.isPlaying).map(\.id)
+        let app = presetSwitcher.ruledApp(playing: playing, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        switch presetSwitcher.update(app: app, current: currentEQ) {
+        case .apply(let id):
+            if let preset = allPresets.first(where: { $0.id == id }) { apply(preset) }
+        case .restore(let saved):
+            var s = settings
+            s.presetID = saved.presetID
+            s.equalizerGains = saved.gains
+            s.equalizerEnabled = saved.enabled
+            settings = s.sanitized()
+        case nil:
+            break
+        }
+    }
+
+    // MARK: Presets as files
+
+    /// Saves the presets made by the user in a file, to keep or share.
+    func exportPresets() {
+        guard !customPresets.isEmpty else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Relief.\(PresetFile.fileExtension)"
+        panel.allowedContentTypes = [.init(filenameExtension: PresetFile.fileExtension) ?? .json]
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try PresetFile.encode(customPresets).write(to: url, options: .atomic)
+        } catch {
+            presentPresetError(error)
+        }
+    }
+
+    /// Adds the presets of a file to the user's ones.
+    func importPresets() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.init(filenameExtension: PresetFile.fileExtension) ?? .json, .json]
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let imported = try PresetFile.decode(Data(contentsOf: url))
+            guard !imported.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+            customPresets += PresetFile.merged(imported, into: allPresets)
+            storePresets()
+        } catch {
+            presentPresetError(error)
+        }
+    }
+
+    private func presentPresetError(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = S.presetFileError
+        alert.informativeText = error.localizedDescription
+        alert.runModal()
     }
 
     private func storePresets() {

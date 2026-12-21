@@ -434,6 +434,10 @@ private struct EqualizerTab: View {
                     if let current = model.currentPreset, current.isCustom {
                         Button(S.deletePreset(current.name)) { model.deletePreset(current) }
                     }
+                    Divider()
+                    Button(S.exportPresets) { model.exportPresets() }
+                        .disabled(model.customPresets.isEmpty)
+                    Button(S.importPresets) { model.importPresets() }
                 }
                 .fixedSize()
                 .controlSize(.small)
@@ -665,6 +669,7 @@ private struct AppRow: View {
             }
             .buttonStyle(.borderless)
             .help(volume == 0 ? S.unmute : S.mute)
+            AppPresetMenu(model: model, app: app)
             Button {
                 model.resetVolume(for: app)
             } label: {
@@ -677,5 +682,30 @@ private struct AppRow: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+    }
+}
+
+/// The equalizer preset an app gets while it plays.
+private struct AppPresetMenu: View {
+    @ObservedObject var model: ReliefModel
+    let app: AudioApp
+
+    var body: some View {
+        let chosen = model.preset(for: app)
+        Menu {
+            Button(S.appPresetNone) { model.setPreset(nil, for: app) }
+            Divider()
+            ForEach(model.allPresets) { preset in
+                Button(preset.isCustom ? preset.name : preset.localizedName) { model.setPreset(preset, for: app) }
+            }
+        } label: {
+            Image(systemName: "slider.vertical.3")
+                .foregroundStyle(chosen == nil ? Color.secondary : Color.accentColor)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(chosen.map { "\(S.appPreset) : \($0.isCustom ? $0.name : $0.localizedName)\n\(S.appPresetHint)" } ?? "\(S.appPreset)\n\(S.appPresetHint)")
+        .accessibilityLabel(S.appPreset)
     }
 }
